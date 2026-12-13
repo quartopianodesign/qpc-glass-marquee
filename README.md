@@ -45,11 +45,11 @@ Il marquee riprende [QPC Marquee](https://github.com/quartopianodesign/qpc-marqu
 | `rotation` | `{}` | rotazione in gradi: `y` lo gira su sé stesso, `x` lo inclina in avanti, `z` di lato |
 | `scale` | `1` | grandezza dell'oggetto: con `1` riempie l'86% dello spazio, con `0.5` la metà |
 | `spin` | `0` | autorotazione, in gradi al secondo; negativa gira al contrario, `0` è ferma |
-| `textPosition` | `'front'` | `'front'`: il testo copre l'oggetto e ne segue il rilievo; `'behind'`: si vede attraverso il vetro |
+| `textPosition` | `'front'` | `'front'`: il testo avvolge l'oggetto e lo copre; `'behind'`: si vede attraverso il vetro |
 | `refraction` | `0.35` | quanto il vetro sposta il testo; con `0` il testo resta dritto |
 | `blur` | `0` | Blur Amount: `0` vetro limpido, `1` satinato |
 | `aberration` | `0.4` | aberrazione cromatica: separazione dei colori ai bordi |
-| `zRadius` | `0.5` | Z-Radius, profondità della curvatura: `0` piegano solo i bordi, `1` tutto il volume |
+| `zRadius` | `0.5` | Z-Radius, profondità della curvatura. Davanti: con `0` il testo segue ogni rilievo, con `1` avvolge il volume intero. Dietro: con `0` piegano solo i bordi, con `1` tutta la superficie |
 | `speed` | `80` | scorrimento, in px al secondo |
 | `tilt` | `6` | inclinazione massima verso il puntatore, in gradi; `0` la spegne |
 | `el` | il primo | l'elemento `.qpc-glass-marquee` su cui montarlo |
@@ -67,9 +67,9 @@ Serve un server (anche locale): da `file://` il browser blocca il caricamento de
 ## Come funziona
 
 - **Il testo è una texture.** Uno shader non può leggere il testo HTML, quindi il marquee viene ridisegnato su un canvas 2D e ripetuto all'infinito in orizzontale. La lista resta nella pagina per gli screen reader, e si vede se mancano JS o WebGL.
-- **Due passaggi per il vetro.** Prima si disegna il retro dell'oggetto e se ne salvano le normali, poi il fronte.
-- **Davanti o dietro.** Dietro, lo spostamento del testo somma le due superfici, come in un pezzo di vetro pieno, e le luci gli passano sopra. Davanti, conta solo il fronte: il testo copre le luci e verso il contorno torna dritto, così le lettere continuano fuori dall'oggetto.
-- **Z-Radius è un esponente.** La pendenza della superficie viene elevata a potenza: con un esponente alto contano solo i bordi, con uno basso piega tutto il volume.
+- **Davanti, il testo avvolge il volume.** Le normali del fronte vengono sfocate a un quarto della risoluzione: il dettaglio sparisce e resta una curva continua da un bordo all'altro. È quella a gonfiare le lettere, che sul contorno tornano dritte e proseguono fuori dall'oggetto.
+- **Dietro, il testo si vede attraverso il vetro.** Lo spostamento somma la pendenza del fronte e quella del retro, come in un pezzo di vetro pieno, e le luci passano sopra alle lettere.
+- **Z-Radius** davanti è il raggio di quella sfocatura; dietro è l'esponente della pendenza, che decide se piegano solo i bordi o tutta la superficie.
 - **L'aberrazione è il testo letto tre volte.** Rosso, verde e blu hanno ognuno il proprio spostamento: dove non coincidono nascono le frange.
 - **Il blur** sono 24 letture a spirale per pixel, sulla mipmap grande quanto la distanza fra l'una e l'altra.
 - **I riflessi** sono cinque luci da studio calcolate nello shader: nessuna immagine da caricare.

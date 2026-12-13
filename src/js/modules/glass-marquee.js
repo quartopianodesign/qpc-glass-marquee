@@ -12,10 +12,12 @@
  * Font, corpo, spazi e colori si leggono dal CSS; la lista resta nella pagina
  * per gli screen reader.
  *
- * Ogni fotogramma ha due passaggi:
- *   1. il retro dell'oggetto, di cui si salvano solo le normali;
- *   2. il testo piatto a tutto schermo e, sopra, il vetro, che rilegge la
- *      texture del testo spostata dalla curvatura del fronte e del retro.
+ * Ogni fotogramma ha tre passaggi:
+ *   1. le normali del retro e del fronte dell'oggetto;
+ *   2. il suo volume: le normali del fronte, sfocate;
+ *   3. il testo piatto a tutto schermo e, sopra, il vetro, che rilegge la
+ *      texture del testo spostata dal volume (testo davanti) o dalle due
+ *      superfici (testo dietro).
  *
  * THREE e GLTFLoader sono globali: dalla CDN su CodePen, iniettati da
  * webpack nella build del sito.
@@ -62,14 +64,43 @@ const VETRO_VERT = /* glsl */`
   }
 `;
 
-const RETRO_FRAG = /* glsl */`
+const NORMALI_FRAG = /* glsl */`
   varying vec3 vNormale;
   void main() { gl_FragColor = vec4(normalize(vNormale), 1.); }
+`;
+
+// il volume dell'oggetto: le normali del fronte sfocate. Il dettaglio sparisce
+// e resta una curva continua da un bordo all'altro, anche dove la superficie
+// è piatta. Z-Radius è il raggio: più è grande, più la forma sembra gonfia
+const VOLUME_FRAG = /* glsl */`
+  uniform sampler2D uFronte;
+  uniform vec2 uRis;
+  uniform float uLato;
+  uniform float uZRadius;
+  const int CAMPIONI = 48;
+
+  void main() {
+    ivec2 px = textureSize(uFronte, 0);
+    vec2 p = gl_FragCoord.xy / vec2(px);
+    float raggio = mix(.02, .2, uZRadius) * uLato;
+    float lod = log2(max(1., raggio * .3 * float(px.y) / uRis.y));
+    vec4 somma = vec4(0.);
+    float pesi = 0.;
+    for (int i = 0; i < CAMPIONI; i++) {
+      float a = float(i) * 2.39996;
+      float r = sqrt((float(i) + .5) / float(CAMPIONI));
+      float peso = exp(-3. * r * r);
+      somma += peso * textureLod(uFronte, p + vec2(cos(a), sin(a)) * r * raggio / uRis, lod);
+      pesi += peso;
+    }
+    gl_FragColor = somma / pesi;
+  }
 `;
 
 const VETRO_FRAG = /* glsl */`
   ${TESTO}
   uniform sampler2D uRetro;
+  uniform sampler2D uVolume;
   uniform float uLato;    // altezza dell'oggetto, in px fisici: l'effetto scala con lui
   uniform float uRifrazione;
   uniform float uBlur;
@@ -99,7 +130,7 @@ const VETRO_FRAG = /* glsl */`
     return l;
   }
 
-  // la curvatura diventa spostamento. Z-Radius è l'esponente: basso, piegano
+  // testo dietro: la pendenza diventa spostamento. Z-Radius è l'esponente: basso, piegano
   // solo i bordi e il centro resta piatto; alto, piega tutto il volume
   vec2 curva(vec3 n) {
     float r = length(n.xy);
@@ -116,12 +147,13 @@ const VETRO_FRAG = /* glsl */`
     vec2 p = gl_FragCoord.xy - uRis * .5;
     // dietro: la luce attraversa tutte e due le superfici
     vec2 dietro = curva(n) + curva(nb) * .5;
-    // davanti: il testo è steso sul fronte, e verso il contorno torna dritto,
+    // davanti: il testo avvolge il volume. Verso il contorno torna dritto,
     // così le lettere continuano fuori dall'oggetto senza spezzarsi
-    vec2 davanti = curva(n) * smoothstep(0., .5, n.z);
+    vec2 davanti = texture(uVolume, gl_FragCoord.xy / uRis).xy * smoothstep(0., .6, n.z) * .7;
     vec2 piega = mix(dietro, davanti, uDavanti) * uRifrazione * uLato * .6;
-    // ogni colore ha il suo indice: rosso piega meno, blu di più
-    vec3 k = 1. + vec3(-1., 0., 1.) * uAberrazione * .25;
+    // ogni colore ha il suo indice: rosso piega meno, blu di più. Davanti lo
+    // spostamento è più piccolo, e le frange vanno aperte di più
+    vec3 k = 1. + vec3(-1., 0., 1.) * uAberrazione * mix(.25, .5, uDavanti);
 
     vec3 t = vec3(0.);
     if (uBlur > 0.) {
@@ -174,13 +206,14 @@ const VETRO_FRAG = /* glsl */`
  *   dello spazio
  * @param {number} [opts.spin=0] - autorotazione, in gradi al secondo; negativa
  *   gira al contrario, 0 è ferma
- * @param {'front'|'behind'} [opts.textPosition='front'] - front: il testo copre
- *   l'oggetto e ne segue il rilievo; behind: si vede attraverso il vetro
+ * @param {'front'|'behind'} [opts.textPosition='front'] - front: il testo avvolge
+ *   l'oggetto e lo copre; behind: si vede attraverso il vetro
  * @param {number} [opts.refraction=0.35] - quanto il vetro sposta il testo
  * @param {number} [opts.blur=0] - Blur Amount: 0 limpido, 1 satinato
  * @param {number} [opts.aberration=0.4] - separazione dei colori ai bordi
- * @param {number} [opts.zRadius=0.5] - profondità della curvatura: 0 piegano
- *   solo i bordi, 1 tutto il volume
+ * @param {number} [opts.zRadius=0.5] - profondità della curvatura. Davanti: con
+ *   0 il testo segue ogni rilievo, con 1 avvolge il volume intero. Dietro: con
+ *   0 piegano solo i bordi, con 1 tutta la superficie
  * @param {number} [opts.speed=80] - scorrimento, in px al secondo
  * @param {number} [opts.tilt=6] - inclinazione massima verso il puntatore, in
  *   gradi; 0 la spegne
@@ -222,12 +255,19 @@ export function createGlassMarquee({
 
   const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 100);
   const retro = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  // il volume è sfocato: basta un quarto della risoluzione
+  const fronte = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+  });
+  const volume = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const carta = document.createElement('canvas'); // dove si disegna il testo
 
   // un solo oggetto di uniform per tutti i materiali
   const uniforms = {
     uTesto: { value: null },
     uRetro: { value: retro.texture },
+    uFronte: { value: fronte.texture },
+    uVolume: { value: volume.texture },
     uRis: { value: new THREE.Vector2() },
     uLato: { value: 1 },
     uTile: { value: new THREE.Vector2(1, 1) },
@@ -249,8 +289,13 @@ export function createGlassMarquee({
   piano.frustumCulled = false;
   fondo.add(piano);
 
+  const matSfoca = new THREE.ShaderMaterial({
+    uniforms, vertexShader: FONDO_VERT, fragmentShader: VOLUME_FRAG, depthTest: false, depthWrite: false,
+  });
+  const matFondo = piano.material;
+  const matFronte = new THREE.ShaderMaterial({ vertexShader: VETRO_VERT, fragmentShader: NORMALI_FRAG });
   const matRetro = new THREE.ShaderMaterial({
-    vertexShader: VETRO_VERT, fragmentShader: RETRO_FRAG, side: THREE.BackSide,
+    vertexShader: VETRO_VERT, fragmentShader: NORMALI_FRAG, side: THREE.BackSide,
   });
   const matVetro = new THREE.ShaderMaterial({
     uniforms, vertexShader: VETRO_VERT, fragmentShader: VETRO_FRAG, transparent: true,
@@ -318,7 +363,9 @@ export function createGlassMarquee({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     renderer.getDrawingBufferSize(uniforms.uRis.value);
-    retro.setSize(uniforms.uRis.value.x, uniforms.uRis.value.y);
+    const { x, y } = uniforms.uRis.value;
+    retro.setSize(x, y);
+    [fronte, volume].forEach(t => t.setSize(Math.ceil(x / 4), Math.ceil(y / 4)));
 
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -337,6 +384,15 @@ export function createGlassMarquee({
   const punta = { x: 0, y: 0 };
   let prima = 0;
   let giro = 0; // autorotazione accumulata, in gradi
+
+  // una scena su una texture, o sullo schermo se dove è null
+  function passa(scena, dove, materiale = null) {
+    scena.overrideMaterial = materiale;
+    renderer.setRenderTarget(dove);
+    renderer.clear();
+    renderer.render(scena, camera);
+    scena.overrideMaterial = null;
+  }
 
   function disegna() {
     const { rotation: r } = opts;
@@ -357,16 +413,13 @@ export function createGlassMarquee({
     colore(uniforms.uFondo, css.backgroundColor);
     colore(uniforms.uInk, css.color);
 
-    vetro.overrideMaterial = matRetro;
-    renderer.setRenderTarget(retro);
     renderer.setClearColor(0x000000, 0);
-    renderer.clear();
-    renderer.render(vetro, camera);
-
-    vetro.overrideMaterial = null;
-    renderer.setRenderTarget(null);
-    renderer.clear();
-    renderer.render(fondo, camera);
+    passa(vetro, retro, matRetro);
+    passa(vetro, fronte, matFronte);
+    piano.material = matSfoca;
+    passa(fondo, volume);
+    piano.material = matFondo;
+    passa(fondo, null);
     renderer.render(vetro, camera);
   }
 

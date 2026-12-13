@@ -45,13 +45,13 @@
       QPC.glassMarquee({
         source: 'modelli/cavallo.glb',     // oggetto 3D (.glb o .gltf)
         rotation: { x: 0, y: -25, z: 8 },  // rotazione dell'oggetto, in gradi
-        scale: 1,                          // grandezza dell'oggetto
+        scale: 0.8,                        // grandezza dell'oggetto
         spin: 15,                          // autorotazione, in gradi al secondo (0 = ferma)
         textPosition: 'front',             // testo davanti ('front') o dietro ('behind') all'oggetto
         refraction: 0.35,                  // quanto il vetro sposta il testo
         blur: 0,                           // 0 limpido, 1 satinato
         aberration: 0.4,                   // separazione dei colori ai bordi
-        zRadius: 0.5,                      // profondità della curvatura: 0 bordi, 1 tutto il volume
+        zRadius: 0.5,                      // profondità della curvatura: 0 segue i dettagli, 1 tutto il volume
         speed: 80,                         // scorrimento, in px al secondo
         tilt: 6                            // inclinazione verso il puntatore, in gradi (0 = ferma)
       });
