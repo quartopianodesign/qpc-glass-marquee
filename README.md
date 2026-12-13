@@ -1,6 +1,6 @@
 # QPC Glass Marquee
 
-Un testo scorre davanti a un oggetto 3D di vetro, e dove lo attraversa si piega sulle sue curve: si ingrandisce, si spezza e ai bordi si separa nei colori.
+Un testo scorre davanti o dietro a un oggetto 3D di vetro, e dove lo incontra si piega sulle sue curve: si ingrandisce, si spezza e ai bordi si separa nei colori.
 
 L'effetto viene dalla presentazione Google di Nano Banana. L'obiettivo è ricrearlo nel browser, in tempo reale, e affrontare con l'occasione uno dei trend di design del 2025/2026: il glassmorphism.
 
@@ -23,6 +23,9 @@ Il marquee riprende [QPC Marquee](https://github.com/quartopianodesign/qpc-marqu
     QPC.glassMarquee({
       source: 'modelli/cavallo.glb',
       rotation: { x: 0, y: -25, z: 8 },
+      scale: 1,
+      spin: 15,
+      textPosition: 'front',
       refraction: 0.35,
       blur: 0,
       aberration: 0.4,
@@ -40,6 +43,9 @@ Il marquee riprende [QPC Marquee](https://github.com/quartopianodesign/qpc-marqu
 | --- | --- | --- |
 | `source` | — | oggetto 3D, `.glb` o `.gltf` (senza compressione Draco). Si centra e si scala da solo |
 | `rotation` | `{}` | rotazione in gradi: `y` lo gira su sé stesso, `x` lo inclina in avanti, `z` di lato |
+| `scale` | `1` | grandezza dell'oggetto: con `1` riempie l'86% dello spazio, con `0.5` la metà |
+| `spin` | `0` | autorotazione, in gradi al secondo; negativa gira al contrario, `0` è ferma |
+| `textPosition` | `'front'` | `'front'`: il testo copre l'oggetto e ne segue il rilievo; `'behind'`: si vede attraverso il vetro |
 | `refraction` | `0.35` | quanto il vetro sposta il testo; con `0` il testo resta dritto |
 | `blur` | `0` | Blur Amount: `0` vetro limpido, `1` satinato |
 | `aberration` | `0.4` | aberrazione cromatica: separazione dei colori ai bordi |
@@ -61,7 +67,8 @@ Serve un server (anche locale): da `file://` il browser blocca il caricamento de
 ## Come funziona
 
 - **Il testo è una texture.** Uno shader non può leggere il testo HTML, quindi il marquee viene ridisegnato su un canvas 2D e ripetuto all'infinito in orizzontale. La lista resta nella pagina per gli screen reader, e si vede se mancano JS o WebGL.
-- **Due passaggi per il vetro.** Prima si disegna il retro dell'oggetto e se ne salvano le normali, poi il fronte: lo spostamento del testo somma le due superfici, come in un pezzo di vetro pieno.
+- **Due passaggi per il vetro.** Prima si disegna il retro dell'oggetto e se ne salvano le normali, poi il fronte.
+- **Davanti o dietro.** Dietro, lo spostamento del testo somma le due superfici, come in un pezzo di vetro pieno, e le luci gli passano sopra. Davanti, conta solo il fronte: il testo copre le luci e verso il contorno torna dritto, così le lettere continuano fuori dall'oggetto.
 - **Z-Radius è un esponente.** La pendenza della superficie viene elevata a potenza: con un esponente alto contano solo i bordi, con uno basso piega tutto il volume.
 - **L'aberrazione è il testo letto tre volte.** Rosso, verde e blu hanno ognuno il proprio spostamento: dove non coincidono nascono le frange.
 - **Il blur** sono 24 letture a spirale per pixel, sulla mipmap grande quanto la distanza fra l'una e l'altra.

@@ -1,6 +1,6 @@
 /**
- * QPC Glass Marquee — un testo scorre davanti a un oggetto 3D di vetro,
- * e dove lo attraversa si piega sulle sue curve.
+ * QPC Glass Marquee — un testo scorre davanti o dietro a un oggetto 3D di
+ * vetro, e dove lo incontra si piega sulle sue curve.
  *
  * Markup atteso (il testo resta leggibile anche senza JS):
  *   <section class="qpc-glass-marquee">
@@ -75,6 +75,7 @@ const VETRO_FRAG = /* glsl */`
   uniform float uBlur;
   uniform float uAberrazione;
   uniform float uZRadius;
+  uniform float uDavanti; // 1 testo davanti all'oggetto, 0 dietro
   uniform float uVisibile;
   varying vec3 vNormale;
   varying vec3 vPos;
@@ -111,9 +112,14 @@ const VETRO_FRAG = /* glsl */`
     vec4 b = texture(uRetro, gl_FragCoord.xy / uRis);
     vec3 nb = b.a > .5 ? normalize(b.xyz) : vec3(n.xy, -n.z);
 
-    // --- il testo visto attraverso il vetro
+    // --- il testo, piegato dalle curve del vetro
     vec2 p = gl_FragCoord.xy - uRis * .5;
-    vec2 piega = (curva(n) + curva(nb) * .5) * uRifrazione * uLato * .6;
+    // dietro: la luce attraversa tutte e due le superfici
+    vec2 dietro = curva(n) + curva(nb) * .5;
+    // davanti: il testo è steso sul fronte, e verso il contorno torna dritto,
+    // così le lettere continuano fuori dall'oggetto senza spezzarsi
+    vec2 davanti = curva(n) * smoothstep(0., .5, n.z);
+    vec2 piega = mix(dietro, davanti, uDavanti) * uRifrazione * uLato * .6;
     // ogni colore ha il suo indice: rosso piega meno, blu di più
     vec3 k = 1. + vec3(-1., 0., 1.) * uAberrazione * .25;
 
@@ -134,7 +140,6 @@ const VETRO_FRAG = /* glsl */`
     } else {
       for (int c = 0; c < 3; c++) t[c] = testo(p - piega * k[c]);
     }
-    vec3 colore = mix(uFondo, uInk, t);
 
     // --- luci: il riflesso sul fronte e quello che rimbalza dentro
     float radente = pow(1. - clamp(dot(n, v), 0., 1.), 3.);
@@ -146,8 +151,14 @@ const VETRO_FRAG = /* glsl */`
 
     // su fondo chiaro la luce non si vede: il vetro si legge dalle ombre
     float chiaro = dot(uFondo, vec3(.299, .587, .114));
-    colore *= 1. - chiaro * clamp(1.2 * radente + interno, 0., .75);
-    colore += vec3(.93, .96, 1.) * (fuori * (1. - .6 * chiaro) + interno * (1. - chiaro));
+    float ombra = 1. - chiaro * clamp(1.2 * radente + interno, 0., .75);
+    vec3 luce = vec3(.93, .96, 1.) * (fuori * (1. - .6 * chiaro) + interno * (1. - chiaro));
+
+    // dietro il vetro sta sopra: smorza il testo e ci riflette le luci.
+    // Davanti è il testo che copre il vetro, luci comprese
+    vec3 sotto = mix(uFondo, uInk, t * .7) * ombra + luce;
+    vec3 sopra = mix(uFondo * ombra + luce, uInk, t);
+    vec3 colore = mix(sotto, sopra, uDavanti);
 
     gl_FragColor = vec4(colore, uVisibile);
   }
@@ -159,6 +170,12 @@ const VETRO_FRAG = /* glsl */`
  * @param {string} opts.source - oggetto 3D, .glb o .gltf (senza compressione Draco)
  * @param {{ x?: number, y?: number, z?: number }} [opts.rotation] - in gradi:
  *   y gira l'oggetto su sé stesso, x lo inclina in avanti, z di lato
+ * @param {number} [opts.scale=1] - grandezza dell'oggetto: con 1 riempie l'86%
+ *   dello spazio
+ * @param {number} [opts.spin=0] - autorotazione, in gradi al secondo; negativa
+ *   gira al contrario, 0 è ferma
+ * @param {'front'|'behind'} [opts.textPosition='front'] - front: il testo copre
+ *   l'oggetto e ne segue il rilievo; behind: si vede attraverso il vetro
  * @param {number} [opts.refraction=0.35] - quanto il vetro sposta il testo
  * @param {number} [opts.blur=0] - Blur Amount: 0 limpido, 1 satinato
  * @param {number} [opts.aberration=0.4] - separazione dei colori ai bordi
@@ -174,6 +191,9 @@ const VETRO_FRAG = /* glsl */`
 export function createGlassMarquee({
   source,
   rotation = {},
+  scale = 1,
+  spin = 0,
+  textPosition = 'front',
   refraction = 0.35,
   blur = 0,
   aberration = 0.4,
@@ -184,7 +204,7 @@ export function createGlassMarquee({
 } = {}) {
   if (!el) mos('.qpc-glass-marquee', m => { el ||= m; }); // il primo della pagina
 
-  const opts = { rotation, refraction, blur, aberration, zRadius, speed, tilt };
+  const opts = { rotation, scale, spin, textPosition, refraction, blur, aberration, zRadius, speed, tilt };
   const names = [];
   mos('li', li => { const name = li.textContent.trim(); if (name) names.push(name); }, el);
 
@@ -200,7 +220,7 @@ export function createGlassMarquee({
   canvas.setAttribute('aria-hidden', 'true');
   el.append(canvas);
 
-  const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 20);
+  const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 100);
   const retro = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const carta = document.createElement('canvas'); // dove si disegna il testo
 
@@ -218,6 +238,7 @@ export function createGlassMarquee({
     uBlur: { value: 0 },
     uAberrazione: { value: 0 },
     uZRadius: { value: 0 },
+    uDavanti: { value: 1 },
     uVisibile: { value: 0 },
   };
 
@@ -299,11 +320,7 @@ export function createGlassMarquee({
     renderer.getDrawingBufferSize(uniforms.uRis.value);
     retro.setSize(uniforms.uRis.value.x, uniforms.uRis.value.y);
 
-    // l'oggetto riempie l'86% dell'altezza, o della larghezza se non ci sta
     camera.aspect = w / h;
-    const lato = Math.min(1, camera.aspect / largo) * 0.86;
-    uniforms.uLato.value = lato * uniforms.uRis.value.y;
-    camera.position.z = 1 / lato / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     camera.updateProjectionMatrix();
     scrivi();
     disegna();
@@ -319,11 +336,20 @@ export function createGlassMarquee({
 
   const punta = { x: 0, y: 0 };
   let prima = 0;
+  let giro = 0; // autorotazione accumulata, in gradi
 
   function disegna() {
     const { rotation: r } = opts;
     const rad = THREE.MathUtils.degToRad;
-    oggetto.rotation.set(rad(r.x || 0), rad(r.y || 0), rad(r.z || 0));
+    oggetto.rotation.set(rad(r.x || 0), rad((r.y || 0) + giro), rad(r.z || 0));
+
+    // l'oggetto riempie l'86% dell'altezza, o della larghezza se non ci sta;
+    // per ingrandirlo si avvicina la camera
+    const lato = Math.min(1, camera.aspect / largo) * 0.86 * Math.max(opts.scale, 0.05);
+    camera.position.z = 1 / lato / (2 * Math.tan(rad(camera.fov / 2)));
+    uniforms.uLato.value = lato * uniforms.uRis.value.y;
+
+    uniforms.uDavanti.value = opts.textPosition === 'behind' ? 0 : 1;
     uniforms.uRifrazione.value = opts.refraction;
     uniforms.uBlur.value = opts.blur;
     uniforms.uAberrazione.value = opts.aberration;
@@ -352,6 +378,8 @@ export function createGlassMarquee({
     const tile = uniforms.uTile.value.x;
     uniforms.uScorri.value = (uniforms.uScorri.value + opts.speed * renderer.getPixelRatio() * dt) % tile;
 
+    giro = (giro + opts.spin * dt) % 360;
+
     const verso = 1 - Math.exp(-dt * 4); // stesso ritardo a 60 e a 120 Hz
     const max = THREE.MathUtils.degToRad(opts.tilt);
     mira.rotation.y += (punta.x * max - mira.rotation.y) * verso;
@@ -368,6 +396,7 @@ export function createGlassMarquee({
     raf = 0;
     if (rm.matches) {
       mira.rotation.set(0, 0, 0);
+      giro = 0;
       uniforms.uVisibile.value = oggetto.children.length ? 1 : 0;
       disegna();
     } else if (visibile) {
