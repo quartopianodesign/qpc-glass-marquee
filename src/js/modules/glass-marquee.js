@@ -23,6 +23,9 @@
  * webpack nella build del sito.
  */
 
+// testo dietro: il vetro è sempre un po' satinato, e blur parte da qui
+const VELO = 0.14;
+
 // testo e vetro leggono il marquee con la stessa funzione: combaciano sempre
 const TESTO = /* glsl */`
   uniform sampler2D uTesto;
@@ -188,7 +191,7 @@ const VETRO_FRAG = /* glsl */`
 
     // dietro il vetro sta sopra: smorza il testo e ci riflette le luci.
     // Davanti è il testo che copre il vetro, luci comprese
-    vec3 sotto = mix(uFondo, uInk, t * .7) * ombra + luce;
+    vec3 sotto = mix(uFondo, uInk, t * .6) * ombra + luce;
     vec3 sopra = mix(uFondo * ombra + luce, uInk, t);
     vec3 colore = mix(sotto, sopra, uDavanti);
 
@@ -207,9 +210,11 @@ const VETRO_FRAG = /* glsl */`
  * @param {number} [opts.spin=0] - autorotazione, in gradi al secondo; negativa
  *   gira al contrario, 0 è ferma
  * @param {'front'|'behind'} [opts.textPosition='front'] - front: il testo avvolge
- *   l'oggetto e lo copre; behind: si vede attraverso il vetro
+ *   l'oggetto e lo copre; behind: si vede attraverso il
+ *   vetro, leggermente satinato
  * @param {number} [opts.refraction=0.35] - quanto il vetro sposta il testo
- * @param {number} [opts.blur=0] - Blur Amount: 0 limpido, 1 satinato
+ * @param {number} [opts.blur=0] - Blur Amount: 0 limpido, 1 satinato;
+ *   con il testo dietro si somma al velo che c'è già
  * @param {number} [opts.aberration=0.4] - separazione dei colori ai bordi
  * @param {number} [opts.zRadius=0.5] - profondità della curvatura. Davanti: con
  *   0 il testo segue ogni rilievo, con 1 avvolge il volume intero. Dietro: con
@@ -405,9 +410,10 @@ export function createGlassMarquee({
     camera.position.z = 1 / lato / (2 * Math.tan(rad(camera.fov / 2)));
     uniforms.uLato.value = lato * uniforms.uRis.value.y;
 
-    uniforms.uDavanti.value = opts.textPosition === 'behind' ? 0 : 1;
+    const dietro = opts.textPosition === 'behind';
+    uniforms.uDavanti.value = dietro ? 0 : 1;
+    uniforms.uBlur.value = dietro ? VELO + opts.blur * (1 - VELO) : opts.blur;
     uniforms.uRifrazione.value = opts.refraction;
-    uniforms.uBlur.value = opts.blur;
     uniforms.uAberrazione.value = opts.aberration;
     uniforms.uZRadius.value = opts.zRadius;
     colore(uniforms.uFondo, css.backgroundColor);
