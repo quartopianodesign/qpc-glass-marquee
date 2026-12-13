@@ -1,0 +1,16 @@
+@use 'mixins' as *;
+
+// tema: chiaro di default, scuro dal sistema o dallo switch (data-theme su <html>)
+// --ground fondo, --soft testo; .qpc-info usa le stesse
+:root {
+  --ground: #edecf2;
+  --soft: #16151a;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { @include scuro; }
+}
+
+:root[data-theme="dark"] { @include scuro; }

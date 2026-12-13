@@ -1,0 +1,7 @@
+// tema scuro: le stesse variabili di :root, con i valori del buio
+@mixin scuro {
+  --ground: #0e0d12;
+  --soft: #edecf2;
+
+  color-scheme: dark;
+}

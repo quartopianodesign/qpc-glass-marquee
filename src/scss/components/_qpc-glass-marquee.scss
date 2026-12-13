@@ -1,0 +1,48 @@
+// a tutta pagina; per incorporarlo: position relative e un'altezza
+// font, corpo, column-gap e colori li legge anche il JS per disegnare il testo
+.qpc-glass-marquee {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  column-gap: .3em;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--soft);
+  font-family: "UnifrakturMaguntia", serif;
+  font-size: clamp(8rem, min(46vh, 62vw), 34rem);
+  line-height: 1;
+  user-select: none;
+  transition: background-color .4s, color .4s;
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+
+  // senza JS: la lista, centrata e a capo
+  > ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .3em;
+    margin: 0;
+    padding: 0 1rem;
+    font-size: clamp(2.5rem, 12vw, 10rem);
+    list-style: none;
+  }
+
+  // con il canvas la lista resta solo per gli screen reader
+  &.is-ready > ul {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  &__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}

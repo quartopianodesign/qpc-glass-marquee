@@ -1,0 +1,53 @@
+// switch tema: sole nel chiaro, luna nello scuro
+.qpc-tema {
+  position: fixed;
+  top: 1rem;
+  right: 3.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: .5rem;
+  border: 0;
+  border-radius: 100%;
+  background: none;
+  color: var(--soft);
+  opacity: .6;
+  cursor: pointer;
+  transition: opacity .3s;
+
+  &:hover,
+  &:focus-visible { opacity: 1; }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  // le due icone si scambiano ruotando di 45°, l'angolo del sistema
+  &__sole,
+  &__luna {
+    transform-origin: 12px 12px;
+    transition: opacity .4s, transform .4s cubic-bezier(.2, .8, .2, 1);
+  }
+
+  &__luna {
+    opacity: 0;
+    transform: rotate(-45deg) scale(.6);
+  }
+
+  &[aria-checked="true"] &__sole {
+    opacity: 0;
+    transform: rotate(45deg) scale(.6);
+  }
+
+  &[aria-checked="true"] &__luna {
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__sole,
+    &__luna { transition: none; }
+  }
+}
