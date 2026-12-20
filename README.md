@@ -6,6 +6,8 @@ L'effetto viene dalla presentazione Google di Nano Banana. L'obiettivo è ricrea
 
 Il marquee riprende [QPC Marquee](https://github.com/quartopianodesign/qpc-marquee): stessa lista HTML, stessa velocità costante in px al secondo, stesso switch chiaro/scuro.
 
+**Demo su CodePen:** https://codepen.io/qpcmos/pen/01a293f8-602b-7027-b199-287942a60251
+
 - **Puntatore**: l'oggetto si inclina verso il mouse
 - **Sole/luna**: tema chiaro o scuro, e il vetro cambia con lui
 
@@ -80,7 +82,7 @@ Serve un server (anche locale): da `file://` il browser blocca il caricamento de
 ```
 src/
   index.html       template unico della pagina
-  modelli/         cavallo.glb
+  modelli/         cavallo.glb, mano.glb (quella della demo), middle_finger_hand.glb (originale)
   js/app.js        entry: API window.QPC + helper mos() + initCode()
   js/modules/      glass-marquee.js (testo, vetro, shader), tema.js (chiaro/scuro),
                    info.js (icona info + modale con il link al repo, facoltativa)
@@ -116,3 +118,5 @@ Su CodePen il modello arriva da questo repo via jsDelivr (`source` nello script 
 Codice MIT.
 
 Il cavallo viene dal [Chess Set](https://polyhaven.com/a/chess_set) di Riley Queen su Poly Haven, rilasciato in CC0. Qui è suddiviso in triangoli più piccoli, con il dettaglio della normal map trasferito nelle normali dei vertici.
+
+La mano è [Middle finger hand](https://sketchfab.com/3d-models/middle-finger-hand-efa2d616f50d488c8ce64daf38b5a65f) di [FreddyAnimator64](https://sketchfab.com/Danser.com) su Sketchfab, con licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `mano.glb` è lo stesso modello ruotato in verticale.
