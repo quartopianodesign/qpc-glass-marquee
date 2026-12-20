@@ -82,7 +82,7 @@ Serve un server (anche locale): da `file://` il browser blocca il caricamento de
 ```
 src/
   index.html       template unico della pagina
-  modelli/         cavallo.glb, mano.glb (quella della demo), middle_finger_hand.glb (originale)
+  modelli/         cavallo.glb (quello della demo), mano.glb
   js/app.js        entry: API window.QPC + helper mos() + initCode()
   js/modules/      glass-marquee.js (testo, vetro, shader), tema.js (chiaro/scuro),
                    info.js (icona info + modale con il link al repo, facoltativa)
